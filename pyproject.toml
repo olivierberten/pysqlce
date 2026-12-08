@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pysqlce"
+version = "0.1.4"
+description = "Read Microsoft SQL Server Compact (.sdf) databases in pure Python, on any OS"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Olivier Berten" }]
+requires-python = ">=3.8"
+dependencies = []
+keywords = ["sdf", "sqlce", "sql server compact", "sql ce", "database", "forensics", "migration"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Database",
+    "Development Status :: 4 - Beta",
+]
+
+[project.optional-dependencies]
+fast = ["cryptography>=3.4"]
+test = ["pytest", "cryptography>=3.4"]
+
+[project.scripts]
+pysqlce = "pysqlce.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
