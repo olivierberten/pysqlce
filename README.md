@@ -139,6 +139,10 @@ Table names are matched without regard to case. `--by-content` ignores keys and 
 - Nullability, IDENTITY, defaults, indexes and foreign keys are decoded from the system catalog (checked on Northwind and Umbraco). Index direction (ASC/DESC) is not decoded, and ON DELETE/UPDATE rules other than NO ACTION assume OLE DB numbering.
 - Deleted ("ghost") rows are skipped: deleted data is not recovered.
 
+## Authorship
+
+pysqlce was written by **Claude**, Anthropic's AI model, at the request of **Olivier Berten**, who needed to recover a set of SQL CE databases on Linux. Claude ported the format description to Python, wrote the ciphers, the exports, the command line tool and the tests, and found and fixed the issues listed below. Olivier ran it on his own databases, which turned up the problems the public sample files did not show, and validated the result against exports made with the real SQL CE engine on Windows.
+
 ## Credits
 
 The description of the file format comes from the reverse-engineering work published under the MIT licence by **boykopovar** ([sqlce](https://github.com/boykopovar/sqlce), C++). pysqlce is a pure-Python port of it, with three fixes that let it read more databases:

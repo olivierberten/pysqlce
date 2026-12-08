@@ -139,6 +139,10 @@ Les noms de tables sont associés sans tenir compte de la casse. `--by-content` 
 - Nullabilité, IDENTITY, valeurs par défaut, index et clés étrangères sont décodés depuis le catalogue système (vérifiés sur Northwind et Umbraco). Le sens des index (ASC/DESC) n'est pas décodé, et les règles ON DELETE/UPDATE autres que NO ACTION supposent la numérotation OLE DB.
 - Les lignes supprimées (« ghost ») sont ignorées : les données effacées ne sont pas récupérées.
 
+## Auteurs
+
+pysqlce a été écrit par **Claude**, le modèle d'IA d'Anthropic, à la demande d'**Olivier Berten**, qui avait besoin de récupérer un ensemble de bases SQL CE sous Linux. Claude a porté la description du format en Python et écrit les algorithmes de chiffrement, les exports, l'outil en ligne de commande et les tests ; il a aussi trouvé et corrigé les problèmes décrits ci-dessous. Olivier l'a fait tourner sur ses propres bases, ce qui a révélé les problèmes que les fichiers d'exemple publics ne montraient pas, et a validé le résultat en le comparant à des exports faits avec le vrai moteur SQL CE sous Windows.
+
 ## Crédits
 
 La description du format provient du travail de rétro-ingénierie publié sous licence MIT par **boykopovar** ([sqlce](https://github.com/boykopovar/sqlce), C++). pysqlce en est un portage en Python pur, avec trois corrections qui lui permettent de lire davantage de bases :
