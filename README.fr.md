@@ -119,6 +119,20 @@ python3 tools/compare_json.py base.sdf export.json --by-content   # lignes assoc
 
 Les noms de tables sont associés sans tenir compte de la casse. `--by-content` ignore les clés et les colonnes `*_id`, ce qui est utile quand les deux fichiers sont des versions différentes d'une base dont les identifiants ont été renumérotés. Les différences de pure représentation (NULL ou chaîne vide, espaces en fin de texte, fins de ligne, dates en texte) sont comptées à part comme tolérées. Les valeurs ne sont jamais affichées, sauf avec `--show`.
 
+## Migrer depuis `sqlce`
+
+`pysqlce.compat` reproduit l'API Python du paquet [`sqlce`](https://github.com/boykopovar/sqlce) (0.3.x) : mêmes classes, méthodes et attributs (`list_tables`, `table_schema`, `read_table`, `iterate_table`, `ColumnSchema.declared_size`, `LazyLob.read_chunks`…), mêmes types de valeurs (`money` en `float`, `ntext`/`image` en `LazyLob`) et mêmes exceptions. Un code existant n'a besoin que d'un nouvel import :
+
+```python
+import pysqlce.compat as sqlce
+
+db = sqlce.SqlceDatabase("Northwind.sdf")
+for row in db.iterate_table("Categories"):
+    picture = row["Picture"].read()
+```
+
+La suite de tests fait tourner les deux bibliothèques côte à côte sur les fichiers d'exemple et sur des copies chiffrées dans les quatre modes, et vérifie que tables, schémas, nombres de lignes, chaque valeur avec son type, le découpage des LOB et `export_decrypted()` sont identiques. Les seules différences sont des améliorations : les noms sont insensibles à la casse, et les bases que `sqlce` ne lit pas entièrement (par exemple les lignes écrites avant un `ALTER TABLE ADD`) sont lues en entier.
+
 ## Validation
 
 - **Avec le vrai moteur SQL CE :** une base généalogique réelle et chiffrée (SQL CE 4.0, AES-128/SHA-256, 357 Mo, 375 056 lignes dans 3 tables) a été lue avec pysqlce sous Linux et comparée à un export du même fichier fait par le moteur SQL CE sous Windows (`adodbapi`). Toutes les lignes de toutes les tables sont identiques.

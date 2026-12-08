@@ -144,6 +144,13 @@ class Lob:
     def __len__(self) -> int:
         return self.length
 
+    @property
+    def chunk_count(self) -> int:
+        """Number of chunks :meth:`chunks` yields (pages of the value, or 0/1 when stored inline)."""
+        if self._pages is None:
+            return 1 if self._inline else 0
+        return len(self._pages)
+
     def chunks(self) -> Iterator[bytes]:
         if self._pages is None:
             if self._inline:

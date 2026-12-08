@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pysqlce"
-version = "0.1.4"
+version = "0.1.5"
 description = "Read Microsoft SQL Server Compact (.sdf) databases in pure Python, on any OS"
 readme = "README.md"
 license = { text = "MIT" }

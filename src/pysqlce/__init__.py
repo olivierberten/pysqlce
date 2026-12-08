@@ -14,7 +14,7 @@ from .database import Row, SqlceDatabase, open
 from .errors import InvalidPasswordError, InvalidSdfError, SqlceError, UnsupportedEncryptionModeError
 from .types import Column, ColumnType, EncryptionMode, ForeignKey, FormatVersion, Index, TableInfo
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 __all__ = [
     "Column",
