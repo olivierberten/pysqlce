@@ -119,19 +119,32 @@ python3 tools/compare_json.py database.sdf export.json --by-content   # rows mat
 
 Table names are matched without regard to case. `--by-content` ignores keys and `*_id` columns, which is useful when the two files are different versions of a database whose ids were renumbered. Differences that only reflect representation (NULL vs empty string, trailing spaces, line endings, dates as text) are counted separately as tolerated. Values are never printed unless `--show` is given.
 
-## Migrating from `sqlce`
+## Compatibility with `sqlce`
 
-`pysqlce.compat` reproduces the Python API of the [`sqlce`](https://github.com/boykopovar/sqlce) package (0.3.x): same classes, methods and attributes (`list_tables`, `table_schema`, `read_table`, `iterate_table`, `ColumnSchema.declared_size`, `LazyLob.read_chunks`…), same value types (`money` as `float`, `ntext`/`image` as `LazyLob`) and same exceptions. Existing code only needs a new import:
+`pysqlce.compat` reproduces the Python API of the [`sqlce`](https://github.com/boykopovar/sqlce) package (0.3.x): same classes, methods and attributes (`list_tables`, `table_schema`, `read_table`, `iterate_table`, `ColumnSchema.declared_size`, `LazyLob.read_chunks`…), same value types (`money` as `float`, `ntext`/`image` as `LazyLob`) and same exceptions.
+
+To migrate, existing code only needs a new import:
 
 ```python
 import pysqlce.compat as sqlce
+```
+
+To write code that runs with either library, use whichever is installed:
+
+```python
+try:
+    import sqlce                      # native (C++) package, if available
+except ImportError:
+    import pysqlce.compat as sqlce    # pure Python, works everywhere
 
 db = sqlce.SqlceDatabase("Northwind.sdf")
 for row in db.iterate_table("Categories"):
     picture = row["Picture"].read()
 ```
 
-The test suite runs both libraries side by side on the sample files and on encrypted copies in all four modes, and checks that tables, schemas, row counts, every value with its type, LOB chunking and `export_decrypted()` are identical. The only differences are improvements: names are case-insensitive, and databases that `sqlce` cannot read completely (for instance rows written before `ALTER TABLE ADD`) are read in full.
+For such code to behave the same with both, spell table and column names exactly as `list_tables()` and `table_schema()` return them, since `sqlce` is case-sensitive, and compare enum members by `.name`. Note that `sqlce` cannot read some files completely (for instance rows written before `ALTER TABLE ADD`); swap the two imports to prefer pysqlce when that matters more than native speed.
+
+The test suite runs both libraries side by side on the sample files and on encrypted copies in all four modes, and checks that tables, schemas, row counts, every value with its type, LOB chunking and `export_decrypted()` are identical. The only differences are improvements: names are case-insensitive, and databases that `sqlce` cannot read completely are read in full.
 
 ## Validation
 

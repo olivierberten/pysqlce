@@ -119,19 +119,32 @@ python3 tools/compare_json.py base.sdf export.json --by-content   # lignes assoc
 
 Les noms de tables sont associés sans tenir compte de la casse. `--by-content` ignore les clés et les colonnes `*_id`, ce qui est utile quand les deux fichiers sont des versions différentes d'une base dont les identifiants ont été renumérotés. Les différences de pure représentation (NULL ou chaîne vide, espaces en fin de texte, fins de ligne, dates en texte) sont comptées à part comme tolérées. Les valeurs ne sont jamais affichées, sauf avec `--show`.
 
-## Migrer depuis `sqlce`
+## Compatibilité avec `sqlce`
 
-`pysqlce.compat` reproduit l'API Python du paquet [`sqlce`](https://github.com/boykopovar/sqlce) (0.3.x) : mêmes classes, méthodes et attributs (`list_tables`, `table_schema`, `read_table`, `iterate_table`, `ColumnSchema.declared_size`, `LazyLob.read_chunks`…), mêmes types de valeurs (`money` en `float`, `ntext`/`image` en `LazyLob`) et mêmes exceptions. Un code existant n'a besoin que d'un nouvel import :
+`pysqlce.compat` reproduit l'API Python du paquet [`sqlce`](https://github.com/boykopovar/sqlce) (0.3.x) : mêmes classes, méthodes et attributs (`list_tables`, `table_schema`, `read_table`, `iterate_table`, `ColumnSchema.declared_size`, `LazyLob.read_chunks`…), mêmes types de valeurs (`money` en `float`, `ntext`/`image` en `LazyLob`) et mêmes exceptions.
+
+Pour migrer, un code existant n'a besoin que d'un nouvel import :
 
 ```python
 import pysqlce.compat as sqlce
+```
+
+Pour écrire du code qui fonctionne avec l'une ou l'autre bibliothèque, utilisez celle qui est installée :
+
+```python
+try:
+    import sqlce                      # paquet natif (C++), s'il est disponible
+except ImportError:
+    import pysqlce.compat as sqlce    # Python pur, fonctionne partout
 
 db = sqlce.SqlceDatabase("Northwind.sdf")
 for row in db.iterate_table("Categories"):
     picture = row["Picture"].read()
 ```
 
-La suite de tests fait tourner les deux bibliothèques côte à côte sur les fichiers d'exemple et sur des copies chiffrées dans les quatre modes, et vérifie que tables, schémas, nombres de lignes, chaque valeur avec son type, le découpage des LOB et `export_decrypted()` sont identiques. Les seules différences sont des améliorations : les noms sont insensibles à la casse, et les bases que `sqlce` ne lit pas entièrement (par exemple les lignes écrites avant un `ALTER TABLE ADD`) sont lues en entier.
+Pour qu'un tel code se comporte de la même façon avec les deux, écrivez les noms de tables et de colonnes exactement comme les renvoient `list_tables()` et `table_schema()`, car `sqlce` est sensible à la casse, et comparez les membres des enums par leur `.name`. Notez que `sqlce` ne lit pas entièrement certains fichiers (par exemple les lignes écrites avant un `ALTER TABLE ADD`) ; inversez les deux imports pour préférer pysqlce quand c'est plus important que la vitesse du code natif.
+
+La suite de tests fait tourner les deux bibliothèques côte à côte sur les fichiers d'exemple et sur des copies chiffrées dans les quatre modes, et vérifie que tables, schémas, nombres de lignes, chaque valeur avec son type, le découpage des LOB et `export_decrypted()` sont identiques. Les seules différences sont des améliorations : les noms sont insensibles à la casse, et les bases que `sqlce` ne lit pas entièrement sont lues en entier.
 
 ## Validation
 

@@ -11,6 +11,13 @@ Code written for `boykopovar/sqlce <https://github.com/boykopovar/sqlce>`_
     for row in db.iterate_table("Categories"):
         picture = row["Picture"].read()                 # ntext/image -> LazyLob
 
+Code that should run with either library can pick whichever is installed::
+
+    try:
+        import sqlce
+    except ImportError:
+        import pysqlce.compat as sqlce
+
 Same class, method and attribute names, same value types (``money`` as
 ``float``, ``ntext``/``image`` as :class:`LazyLob`), same exceptions
 (``IndexError`` for an unknown table, ``RuntimeError`` for an unreadable
