@@ -24,15 +24,17 @@ Same class, method and attribute names, same value types (``money`` as
 path, ``InvalidPasswordError``/``InvalidSdfError``/
 ``UnsupportedEncryptionModeError`` deriving from ``ValueError``).
 
-Deliberate differences, all of which only make more files readable:
+Table and column names are matched as SQL Server Compact and sqlce 0.3.3
+match them: without regard to case, and for column names also without
+regard to width (full-width letters match ASCII ones). Rows are dicts whose
+lookups follow that rule while their keys keep the stored spelling.
 
-* rows come from the pysqlce decoder, so databases that ``sqlce`` reads
-  incompletely (rows written before ``ALTER TABLE ADD``, rows continued on
-  other page types, very large files) are read in full;
-* table and column names are case-insensitive, as in SQL Server Compact:
-  ``row_count("orders")`` works and rows are dicts whose lookups ignore
-  case (their keys keep the stored spelling);
-* ``SqlceDatabase`` also accepts ``os.PathLike`` paths.
+Differences with older sqlce versions: before 0.3.3, sqlce was
+case-sensitive and misread rows written before ``ALTER TABLE ADD``; before
+0.3.2, it lost tables in files over ~10 MB and truncated rows continued on
+pages flagged 0x41. This module reads those files in full whatever sqlce
+version the code was written for. ``SqlceDatabase`` also accepts
+``os.PathLike`` paths.
 """
 
 from __future__ import annotations

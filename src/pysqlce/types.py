@@ -17,6 +17,19 @@ def fold_name(name: str) -> str:
     return name.casefold()
 
 
+_FULLWIDTH_TO_ASCII = {code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}
+
+
+def fold_column_name(name: str) -> str:
+    """Like :func:`fold_name`, but also ignoring width, as SQL Server Compact does for column names.
+
+    Full-width forms (``Ａ``, U+FF21) match their ASCII letters (``A``) in
+    column names only; table names keep their width. This follows the
+    engine's behaviour as measured by the sqlce test suite.
+    """
+    return name.translate(_FULLWIDTH_TO_ASCII).casefold()
+
+
 class Row(dict):
     """A row as ``{column: value}``: a plain ``dict`` whose lookups ignore case.
 
@@ -29,9 +42,9 @@ class Row(dict):
 
     def _resolve(self, key):
         if isinstance(key, str):
-            folded = fold_name(key)
+            folded = fold_column_name(key)
             for existing in dict.keys(self):
-                if isinstance(existing, str) and fold_name(existing) == folded:
+                if isinstance(existing, str) and fold_column_name(existing) == folded:
                     return existing
         raise KeyError(key)
 

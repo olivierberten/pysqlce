@@ -43,6 +43,13 @@ def test_row_keys_ignore_case(db):
     assert json.loads(json.dumps(row)) == dict(row)
 
 
+def test_full_width_forms_match_in_column_names_only():
+    row = pysqlce.Row({"CompanyName": "x"})
+    assert row["ＣＯＭＰＡＮＹＮＡＭＥ"] == "x" and "ｃｏｍｐａｎｙｎａｍｅ" in row
+    from pysqlce.types import fold_name
+    assert fold_name("ＯＲＤＥＲＳ") != fold_name("Orders")  # table names keep their width
+
+
 def test_exports_accept_any_case(db, tmp_path):
     buf = io.StringIO()
     assert to_csv(db, "shippers", buf) == 3

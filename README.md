@@ -88,7 +88,7 @@ from pysqlce.export import to_sqlite, to_csv, to_json
 to_sqlite(db, "northwind.db")
 ```
 
-Names: SQL Server Compact compares table, column, index and constraint names without regard to case, and so does pysqlce. Every method taking a table name accepts any spelling, references between tables in the catalog are resolved the same way, and rows are `pysqlce.Row` objects — plain `dict`s (equal to, and serialisable like, any dict) whose keys keep the stored spelling but whose lookups (`row[…]`, `row.get(…)`, `in`) ignore case. Code written against one file therefore works unchanged on another copy of the same application database whose tables are spelled `Personen` in one and `personen` in the other. Exports use the spelling stored in each file; SQLite table names are themselves case-insensitive.
+Names: SQL Server Compact compares table, column, index and constraint names without regard to case, and so does pysqlce. Every method taking a table name accepts any spelling, references between tables in the catalog are resolved the same way, and rows are `pysqlce.Row` objects — plain `dict`s (equal to, and serialisable like, any dict) whose keys keep the stored spelling but whose lookups (`row[…]`, `row.get(…)`, `in`) ignore case, and for columns also width (full-width `Ａ` matches `A`), as the engine does. Code written against one file therefore works unchanged on another copy of the same application database whose tables are spelled `Personen` in one and `personen` in the other. Exports use the spelling stored in each file; SQLite table names are themselves case-insensitive.
 
 Unreadable large values: by default an `ntext`/`image` value whose page chain cannot be resolved raises `InvalidSdfError`. With `on_lob_error="null"` (accepted by `rows`, `iter_tuples` and the export functions), such values become `None` and are listed in `db.lob_errors` (table, column and structural details only). `db.read_stats()` returns counters about multi-page rows and truncated records seen while reading.
 
@@ -142,14 +142,14 @@ for row in db.iterate_table("Categories"):
     picture = row["Picture"].read()
 ```
 
-For such code to behave the same with both, spell table and column names exactly as `list_tables()` and `table_schema()` return them, since `sqlce` is case-sensitive, and compare enum members by `.name`. Note that `sqlce` cannot read some files completely (for instance rows written before `ALTER TABLE ADD`); swap the two imports to prefer pysqlce when that matters more than native speed.
+With sqlce 0.3.3 or later, both behave the same, including case-insensitive table and column names: the test suite runs them side by side on every sample file (Umbraco included) and on encrypted copies in all four modes, and checks that tables, schemas, row counts, every value with its type, LOB chunking, name lookups, password checks and `export_decrypted()` are identical. Compare enum members by `.name`, since each library has its own enum classes.
 
-The test suite runs both libraries side by side on the sample files and on encrypted copies in all four modes, and checks that tables, schemas, row counts, every value with its type, LOB chunking and `export_decrypted()` are identical. The only differences are improvements: names are case-insensitive, and databases that `sqlce` cannot read completely are read in full.
+Older sqlce versions differ: before 0.3.3 they are case-sensitive and misread rows written before `ALTER TABLE ADD`; before 0.3.2 they lose tables in files over ~10 MB and truncate rows continued on pages flagged `0x41`. `pysqlce.compat` reads such files in full whichever version the code was written for.
 
 ## Validation
 
 - **Against the real SQL CE engine:** a real-world encrypted genealogy database (SQL CE 4.0, AES-128/SHA-256, 357 MB, 375,056 rows in 3 tables) was read with pysqlce on Linux and compared with an export of the same file made through the SQL CE engine on Windows (`adodbapi`). Every row of every table is identical.
-- **Against the reference C++ implementation:** on Northwind, every table is identical value by value.
+- **Against the reference C++ implementation:** with sqlce 0.3.3, every table of every sample file and of the encrypted copies is identical value by value (`tests/test_compat.py`, which runs when `sqlce` is installed).
 - **Public sample files** (Northwind 4.0, a 50 MB / 86-table Umbraco database, 3.5 databases): all rows are read and row counts match the table headers; the 1,027 XML documents stored as `ntext` in Umbraco parse. `python tests/fetch_samples.py` downloads them into `tests/data/` for the `pytest` suite.
 - **Encryption:** besides the real AES-128/SHA-256 file above, copies of Northwind encrypted in all four modes give the same rows and the same `export_decrypted()` output as the reference implementation. Pure-Python AES and 3DES are checked against FIPS test vectors and against `cryptography`.
 
@@ -161,21 +161,23 @@ The test suite runs both libraries side by side on the sample files and on encry
 
 - **Read-only.**
 - Versions 3.5 and 4.0 tested; 3.0 probably compatible but untested; the 2.0 format (old Windows Mobile) is not supported.
-- Encryption is verified on a file encrypted by the real engine for AES-128/SHA-256 only; the other three modes are verified on copies encrypted with the same scheme. Non-ASCII passwords are encoded as UTF-16LE, the most likely behaviour of the engine, but this has not been checked on an engine-encrypted file.
+- Encryption is verified on a file encrypted by the real engine for AES-128/SHA-256 only; the other three modes are verified on copies encrypted with the same scheme. Non-ASCII passwords are encoded as UTF-16LE, the encoding that sqlce's test suite checks against files encrypted by the engine.
 - Large values over ~370 KB (two-level storage) follow the reference implementation's layout, but no sample file contained any; beyond ~6 MB, reading relies on an extrapolation.
 - Nullability, IDENTITY, defaults, indexes and foreign keys are decoded from the system catalog (checked on Northwind and Umbraco). Index direction (ASC/DESC) is not decoded, and ON DELETE/UPDATE rules other than NO ACTION assume OLE DB numbering.
 - Deleted ("ghost") rows are skipped: deleted data is not recovered.
 
 ## Authorship
 
-pysqlce was written by **Claude**, Anthropic's AI model, at the request of **Olivier Berten**, who needed to recover a set of SQL CE databases on Linux. Claude ported the format description to Python, wrote the ciphers, the exports, the command line tool and the tests, and found and fixed the issues listed below. Olivier ran it on his own databases, which turned up the problems the public sample files did not show, and validated the result against exports made with the real SQL CE engine on Windows.
+pysqlce was written by **Claude**, Anthropic's AI model, at the request of **Olivier Berten**, who needed to recover a set of SQL CE databases on Linux. Claude ported the format description to Python, wrote the ciphers, the exports, the command line tool and the tests, found and fixed in pysqlce the problems listed below, and drafted the bug reports for sqlce. Olivier ran it on his own databases, which turned up the problems the public sample files did not show, validated the result against exports made with the real SQL CE engine on Windows, and filed the reports.
 
 ## Credits
 
-The description of the file format comes from the reverse-engineering work published under the MIT licence by **boykopovar** ([sqlce](https://github.com/boykopovar/sqlce), C++). pysqlce is a pure-Python port of it, with three fixes that let it read more databases:
+The description of the file format comes from the reverse-engineering work published under the MIT licence by **boykopovar** ([sqlce](https://github.com/boykopovar/sqlce), C++). pysqlce is a pure-Python port of it. Writing the port and running it on real databases turned up five problems, which were reported to sqlce and fixed there:
 
-1. **Logical pages beyond ~2,500:** the reference shifts the numbering of every Map B page after the first one, so as soon as a database exceeds ~10 MB, pages are resolved to the wrong place and tables disappear (Umbraco sample: 0 tables found instead of 86).
-2. **Tables altered with `ALTER TABLE ADD`:** each record starts with the number of columns it was written with; older, shorter rows were mis-decoded by the reference.
-3. **Rows split across several pages:** the continuation of a row can sit on a data page whose type byte is `0x41` (type in the high nibble, flags in the low nibble). The reference ignored these continuations and truncated rows without any error (1,581 rows in the genealogy database above). pysqlce follows them, as well as any continuation whose target slot really is a continuation fragment, and counts them in `pysqlce diagnose`.
+1. **Logical pages beyond ~2,500** (sqlce #2, fixed in 0.3.2): the numbering of every Map B page after the first one was shifted, so as soon as a database exceeded ~10 MB, pages were resolved to the wrong place and tables disappeared (Umbraco sample: 0 tables found instead of 86).
+2. **Rows split across several pages** (sqlce #4, fixed in 0.3.2): the continuation of a row can sit on a data page whose type byte is `0x41` (type in the high nibble, flags in the low nibble). These continuations were ignored and rows truncated without any error (1,581 rows in the genealogy database above). pysqlce also follows any continuation whose target slot really is a continuation fragment, and counts them in `pysqlce diagnose`.
+3. **Tables altered with `ALTER TABLE ADD`** (sqlce #3, fixed in 0.3.3): each record starts with the number of columns it was written with; older, shorter rows were mis-decoded.
+4. **Non-ASCII passwords** (sqlce #5, fixed in 0.3.3): they must be encoded as UTF-16LE.
+5. **Case-insensitive names** (sqlce #8, fixed in 0.3.3): table and column names must be matched as the engine matches them. sqlce's fix, tested against the engine, also showed that column names ignore width; pysqlce follows it.
 
 Licence: MIT.

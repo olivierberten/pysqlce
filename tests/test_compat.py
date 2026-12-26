@@ -13,6 +13,20 @@ import pysqlce.compat as compat
 from conftest import sample
 
 SAMPLES = ["Northwind.sdf", "composite_foreign_key.sdf", "SqlCe35AddinStore.sdf"]
+# Needs sqlce >= 0.3.3, which reads rows written before ALTER TABLE ADD.
+SAMPLES_033 = ["UmbracoSqlCe.sdf"]
+
+
+def _sqlce_version():
+    from importlib.metadata import version
+    return tuple(int(p) for p in version("sqlce").split(".")[:3])
+
+
+def _require_sqlce(minimum=(0, 3, 0)):
+    sqlce = pytest.importorskip("sqlce")
+    if _sqlce_version() < minimum:
+        pytest.skip("needs sqlce >= %s" % ".".join(map(str, minimum)))
+    return sqlce
 SQLCE_API = {
     "SqlceDatabase": ["list_tables", "table_schema", "read_table", "iterate_table", "row_count",
                       "get_encryption_mode", "resolved_encryption_mode", "get_format_version",
@@ -93,9 +107,9 @@ def _assert_same_database(ref, ours):
     assert ours.export_decrypted() == ref.export_decrypted()
 
 
-@pytest.mark.parametrize("name", SAMPLES)
+@pytest.mark.parametrize("name", SAMPLES + SAMPLES_033)
 def test_same_as_sqlce(name):
-    sqlce = pytest.importorskip("sqlce")
+    sqlce = _require_sqlce((0, 3, 3) if name in SAMPLES_033 else (0, 3, 0))
     path = sample(name)
     _assert_same_database(sqlce.SqlceDatabase(path), compat.SqlceDatabase(path))
     assert compat.SqlceDatabase.get_format_version_from_file(path).name == \
@@ -104,7 +118,7 @@ def test_same_as_sqlce(name):
 
 @pytest.mark.parametrize("mode", [1, 2, 3, 4])
 def test_same_as_sqlce_encrypted(mode, tmp_path):
-    sqlce = pytest.importorskip("sqlce")
+    sqlce = _require_sqlce()
     pytest.importorskip("cryptography")
     from sdf_encrypt import encrypt_sdf
     path = tmp_path / "encrypted.sdf"
@@ -126,6 +140,30 @@ def test_same_as_sqlce_encrypted(mode, tmp_path):
         sqlce.SqlceDatabase(path)
     with pytest.raises(compat.InvalidPasswordError):
         compat.SqlceDatabase(path)
+
+
+def test_name_matching_same_as_sqlce(tmp_path):
+    """Table and column lookups (case, ß, full-width forms) match sqlce >= 0.3.3, which follows the engine."""
+    sqlce = _require_sqlce((0, 3, 3))
+    path = tmp_path / "strasse.sdf"
+    path.write_bytes(open(sample("Northwind.sdf"), "rb").read().replace(b"Region", b"Stra\xdfe"))
+    path = str(path)
+    ref, ours = sqlce.SqlceDatabase(path), compat.SqlceDatabase(path)
+    assert "Straße" in ours.list_tables()
+
+    def table_found(db, name):
+        try:
+            db.row_count(name)
+            return True
+        except IndexError:
+            return False
+
+    for name in ["Straße", "STRASSE", "strasse", "STRAßE", "ＳＴＲＡＳＳＥ", "Strase", "region"]:
+        assert table_found(ours, name) == table_found(ref, name), name
+    ref_row, our_row = ref.read_table("Straße")[0], ours.read_table("Straße")[0]
+    for column in ["StraßeID", "STRASSEID", "straßeid", "ＳＴＲＡＳＳＥＩＤ", "StraseID", "RegionID"]:
+        assert (column in our_row) == (column in ref_row), column
+        assert our_row.get(column) == ref_row.get(column), column
 
 
 def test_value_types_match_sqlce_documentation(northwind_path):
